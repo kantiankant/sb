@@ -44,6 +44,7 @@ bl_write_int(const char *path, int v)
  * associated with the given DRM connector name. This is done by checking
  * symlinks under /sys/class/drm/<connector>/device/backlight/.
  */
+
 static int
 bl_find(const char *connector, char *out, size_t outsz)
 {
@@ -69,6 +70,8 @@ bl_find(const char *connector, char *out, size_t outsz)
 	struct dirent *e;
 	while ((e = readdir(d))) {
 		if (e->d_name[0] == '.') continue;
+		fprintf(stderr, "sb: no backlight for %s, falling back to %s\n",
+			connector, e->d_name);
 		snprintf(out, outsz, "/sys/class/backlight/%s", e->d_name);
 		closedir(d);
 		return 0;
@@ -116,6 +119,7 @@ bl_adjust(const char *connector, int delta)
  * Locate the I2C bus for a given DRM connector by searching all cardN entries
  * under /sys/class/drm/ for cardN-<connector>/ddc or cardN-<connector>/i2c.
  */
+
 static int
 ddc_find_bus(const char *connector)
 {
@@ -160,6 +164,7 @@ ddc_find_bus(const char *connector)
  * DDC/CI get VCP feature value.
  * Returns current value 0-100 or -1 on failure.
  */
+
 static int
 ddc_getvcp(int fd, uint8_t vcp)
 {
@@ -285,7 +290,7 @@ ddc_adjust(const char *connector, int delta)
 	char devpath[32];
 	snprintf(devpath, sizeof(devpath), "/dev/i2c-%d", bus);
 
-	int fd = open(devpath, O_RDWR);
+	int fd = open(devpath, O_RDWR | O_CLOEXEC);
 	if (fd < 0) {
 		fprintf(stderr, "sb: cannot open %s: %s\n",
 			devpath, strerror(errno));
@@ -352,7 +357,7 @@ ddc_get(const char *connector)
 	char devpath[32];
 	snprintf(devpath, sizeof(devpath), "/dev/i2c-%d", bus);
 
-	int fd = open(devpath, O_RDWR);
+	int fd = open(devpath, O_RDWR | O_CLOEXEC);
 	if (fd < 0) return -1;
 
 	int val = ddc_getvcp(fd, VCP_BRIGHTNESS);
@@ -367,9 +372,19 @@ main(int argc, char *argv[])
 
 	const char *output = argv[1];
 	const char *action = argv[2];
-	int step = argc >= 4 ? atoi(argv[3]) : DEFAULT_STEP;
+	int step = DEFAULT_STEP;
+	if (argc >= 4) {
+		char *end;
+		errno = 0;
+		long v = strtol(argv[3], &end, 10);
+		if (errno != 0 || end == argv[3] || *end != '\0' || v <= 0 || v > 100) {
+			fprintf(stderr, "sb: invalid step '%s'\n", argv[3]);
+			return 1;
+		}
+		step = (int)v;
+	}
 
-	if (step <= 0) step = DEFAULT_STEP;
+
 
 	if (strcmp(action, "get") == 0) {
 		int val = is_internal(output) ? bl_get(output) : ddc_get(output);

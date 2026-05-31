@@ -1,5 +1,6 @@
 PREFIX     ?= /usr/local
 UDEV_RULES ?= /etc/udev/rules.d
+MANDIR  ?= $(PREFIX)/share/man/man1
 CC         ?= cc
 CFLAGS     += -Wall -Wextra -Wno-unused-parameter -O2
 
@@ -19,6 +20,7 @@ clean:
 install: all
 	install -Dm755 $(BINS) $(PREFIX)/bin/$(BINS)
 	install -Dm644 $(RULES) $(UDEV_RULES)/99-$(RULES)
+	install -Dm644 sb.1 $(MANDIR)/sb.1
 
 sb: sb.c
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<

@@ -1,0 +1,25 @@
+.TH SB 1
+.SH NAME
+sb \- adjust display brightness
+.SH SYNOPSIS
+.B sb
+.I output
+.B raise|lower|get
+.RI [ step ]
+.SH DESCRIPTION
+Adjusts brightness for the named DRM output.
+Internal displays (eDP, LVDS) use the sysfs backlight interface.
+External displays use DDC/CI over I2C.
+.SH EXAMPLES
+.TP
+.B sb eDP-1 raise 10
+Raise internal display brightness by 10%.
+.TP
+.B sb HDMI-A-1 lower
+Lower external monitor brightness by the default 5%.
+.TP
+.B sb eDP-1 get
+Print current brightness as a percentage.
+.SH SEE ALSO
+.BR ddcutil (1),
+.BR brightnessctl (1)
